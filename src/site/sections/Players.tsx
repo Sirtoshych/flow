@@ -25,14 +25,14 @@ export function Players({ copy }: { copy: Copy }) {
       <div className="coaches">
         <h3 className="h3">{copy.coaches}<span className="dot">.</span></h3>
         <div className="coach-grid">
-          {COACHES.map(({ first, last, photo }, index) => (
+          {COACHES.map(({ first, last, role, photo }) => (
             <div key={last} className="coach">
               <div className="coach__photo">
                 <img src={asset(photo.file)} alt={`${first} ${last}`} className="cover" style={{ objectPosition: photo.pos }} loading="lazy" />
                 {photo.credit !== undefined && <span className="credit">{photo.credit}</span>}
               </div>
               <div className="coach__body">
-                <span className="coach__role">{copy.coachRoles[index]}</span>
+                <span className="coach__role">{copy.coachRole[role]}</span>
                 <span className="coach__name">{first}<br />{last}</span>
               </div>
             </div>

@@ -57,9 +57,10 @@ export const PLAYERS: [name: string, num: number][] = [
   ['Zuzanna Wywiał', 34],
 ]
 
-export const COACHES: { first: string; last: string; photo: { file: string; pos: string; credit?: string } }[] = [
-  { first: 'Andrzej', last: 'Zaród', photo: { file: 'coach-andrzej-zarod.webp', pos: '57% 22%' } },
-  { first: 'Natalia', last: 'Nędzi', photo: { file: 'coach-natalia-nedzi.webp', pos: '60% 30%', credit: 'Fot. Zizo Sport Photo' } },
+export const COACHES: { first: string; last: string; role: 'm' | 'f'; photo: { file: string; pos: string; credit?: string } }[] = [
+  { first: 'Andrzej', last: 'Zaród', role: 'm', photo: { file: 'coach-andrzej-zarod.webp', pos: '50% 15%', credit: 'Fot. Zizo Sport Photo' } },
+  { first: 'Natalia', last: 'Nędzi', role: 'f', photo: { file: 'coach-natalia-nedzi.webp', pos: '60% 30%', credit: 'Fot. Zizo Sport Photo' } },
+  { first: 'Małgorzata', last: 'Czaplińska', role: 'f', photo: { file: 'coach-malgorzata-czaplinska.webp', pos: '48% 30%' } },
 ]
 
 export const TITLE_YEARS = new Set(['2015', '2018–19', '2021'])
