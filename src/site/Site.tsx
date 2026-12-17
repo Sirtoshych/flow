@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react'
+import { Suspense, lazy, type ReactNode } from 'react'
 
 import { COPY, type Lang } from './i18n.js'
 import type { Page } from './pages.js'
@@ -17,13 +17,15 @@ import { Sponsors } from './sections/Sponsors.js'
 import { Trainings } from './sections/Trainings.js'
 import { Ultimate } from './sections/Ultimate.js'
 
+const Stats = lazy(() => import('./sections/Stats.js').then(module => ({ default: module.Stats })))
+
 export function Site({ lang, page }: { lang: Lang; page: Page }) {
   const copy = COPY[lang]
   const now = useNow(30_000)
   const events = localizedEvents(lang)
   const next = nextEvent(events, now)
 
-  const content: Record<Page, ReactNode> = {
+  const content: Record<Exclude<Page, 'stats'>, ReactNode> = {
     home: (
       <>
         <About copy={copy} lang={lang} now={now} />
@@ -42,17 +44,25 @@ export function Site({ lang, page }: { lang: Lang; page: Page }) {
   return (
     <div className="page">
       <div className="shell">
-        {page === 'home' ? (
-          <>
-            <Hero copy={copy} lang={lang} now={now} next={next} />
-            <Marquee copy={copy} lang={lang} />
-          </>
+        {page === 'stats' ? (
+          <Suspense>
+            <Stats copy={copy} lang={lang} />
+          </Suspense>
         ) : (
-          <header className="subhead">
-            <Nav copy={copy} lang={lang} page={page} />
-          </header>
+          <>
+            {page === 'home' ? (
+              <>
+                <Hero copy={copy} lang={lang} now={now} next={next} />
+                <Marquee copy={copy} lang={lang} />
+              </>
+            ) : (
+              <header className="subhead">
+                <Nav copy={copy} lang={lang} page={page} />
+              </header>
+            )}
+            <main className="main">{content[page]}</main>
+          </>
         )}
-        <main className="main">{content[page]}</main>
         <Footer copy={copy} />
       </div>
     </div>

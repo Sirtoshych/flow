@@ -1,12 +1,12 @@
-import type { Scope } from '../data.js'
+import type { Scope, StatsCopy } from '../data.js'
 import { HeadToHead } from './HeadToHead.js'
-import { PassingNetwork } from './PassingNetwork.js'
+import { PassingFlow } from './PassingFlow.js'
 
-export function Team({ scope }: { scope: Scope }) {
+export function Team({ copy, locale, scope }: { copy: StatsCopy; locale: string; scope: Scope }) {
   return (
     <>
-      <PassingNetwork scope={scope} />
-      <HeadToHead scope={scope} />
+      <PassingFlow copy={copy} locale={locale} scope={scope} />
+      <HeadToHead copy={copy} scope={scope} />
     </>
   )
 }

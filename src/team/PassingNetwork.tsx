@@ -1,75 +1,99 @@
 import * as d3 from 'd3'
-import { useState } from 'react'
+import { useState, type MouseEvent } from 'react'
 
-import { data, scopeLabel, type Scope } from '../data.js'
-import { H2, NOTE } from '../ui/styles.js'
-import { NetworkGraph } from './NetworkGraph.js'
-import { circleLayout, involvementByPlayer, shortName, undirectedLinks } from './network.js'
+import { passingNetwork, scopeLabel, type Scope, type StatsCopy } from '../data.js'
+import { playersByInvolvement, shortName } from './network.js'
 
-// laid out from all-time edges so nodes keep their positions when the filter changes
-const LAYOUT = circleLayout(data.network.all ?? [])
-const PANEL_LABEL = 'mb-2 font-mono text-[0.68rem] uppercase tracking-[0.06em] text-muted'
+const TOP_PAIRS = 10
+const HEAT_STEPS = [1, 5, 10, 20, 30]
+const HEAT_LABELS = ['0', ...HEAT_STEPS.map(step => `${step}+`)]
 
-export function PassingNetwork({ scope }: { scope: Scope }) {
-  const [selected, setSelected] = useState<string | null>(null)
-  const edges = data.network[scope] ?? []
-  const involvement = involvementByPlayer(edges)
-  const links = undirectedLinks(edges)
-  const strongest = d3.greatest(links, link => link.count)
+const heat = (count: number) => HEAT_STEPS.filter(step => count >= step).length
 
-  const partners = selected === null ? [] : d3
-    .rollups(
-      edges.filter(edge => edge.from === selected || edge.to === selected),
-      group => ({ to: d3.sum(group, edge => (edge.from === selected ? edge.count : 0)), from: d3.sum(group, edge => (edge.to === selected ? edge.count : 0)) }),
-      edge => (edge.from === selected ? edge.to : edge.from),
-    )
-    .map(([name, counts]) => ({ name, ...counts, total: counts.to + counts.from }))
-    .sort((first, second) => second.total - first.total)
-    .slice(0, 7)
+type Pair = { from: string; to: string }
+
+export function PassingNetwork({ copy, scope }: { copy: StatsCopy; scope: Scope }) {
+  const [picked, setPicked] = useState<Pair | null>(null)
+  const edges = passingNetwork(scope)
+  const names = playersByInvolvement(d3.sort(edges, (first, second) => second.count - first.count).slice(0, TOP_PAIRS))
+  const counts = new Map(edges.map(edge => [`${edge.from}|${edge.to}`, edge.count]))
+  const count = (from: string, to: string) => counts.get(`${from}|${to}`) ?? 0
+  const pair: Pair | undefined = picked ?? d3.greatest(edges, edge => edge.count)
+
+  const handleCellOver = (event: MouseEvent<HTMLTableSectionElement>) => {
+    if (!(event.target instanceof Element)) return
+    const cell = event.target.closest('td')
+    const from = cell?.dataset.from
+    const to = cell?.dataset.to
+    if (from !== undefined && to !== undefined && from !== to) setPicked({ from, to })
+  }
 
   return (
-    <section className="mb-8">
-      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2.5">
-        <h2 className={H2}>Passing network</h2>
-        <span className={NOTE}>{scopeLabel(scope)}</span>
+    <section className="section">
+      <div className="title-row">
+        <h2 className="h3">{copy.network}<span className="dot">.</span></h2>
+        <span className="stats-note">{scopeLabel(scope, copy)}</span>
       </div>
-      <div className="flex flex-wrap items-stretch gap-6 rounded-xl border border-line bg-surface p-5 shadow-card">
-        <div className="flex min-w-[260px] flex-[1_1_340px] items-center justify-center">
-          <NetworkGraph pos={LAYOUT} links={links} involvement={involvement} selected={selected} onSelect={setSelected} />
-        </div>
-        <div className="min-w-[190px] flex-[0_0_210px]" aria-live="polite">
-          {selected === null ? (
-            <>
-              <h4 className={PANEL_LABEL}>Overview</h4>
-              <p className="text-[0.84rem] text-muted [&_strong]:text-ink">
-                {strongest === undefined ? (
-                  <>No plays recorded for <strong>{scopeLabel(scope)}</strong>.</>
-                ) : (
-                  <>Strongest connection: <strong>{shortName(strongest.a)}</strong> ↔ <strong>{shortName(strongest.b)}</strong> ({strongest.count} logged plays). Click any player to see their top partners.</>
-                )}
-              </p>
-            </>
-          ) : (
-            <>
-              <h4 className={PANEL_LABEL}>Selected player</h4>
-              <p className="mb-0.5 font-display text-[1.3rem] font-extrabold uppercase leading-[1.05]">{selected}</p>
-              <p className="mb-3.5 font-mono text-[0.76rem] text-muted">{involvement.get(selected) ?? 0} total connections</p>
-              <ol className="flex flex-col gap-1.5">
-                {partners.map(pt => (
-                  <li
-                    key={pt.name}
-                    title={`${selected} → ${pt.name}: ${pt.to} · ${pt.name} → ${selected}: ${pt.from}`}
-                    className="flex items-baseline justify-between gap-2 text-[0.83rem]"
-                  >
-                    <span className="min-w-0 truncate font-semibold">{pt.name}</span>
-                    <span className="font-mono font-bold text-accent">{pt.total}</span>
-                  </li>
+      {pair === undefined ? (
+        <p className="stats-note">{copy.noPlays}</p>
+      ) : (
+        <div className="net-panel">
+          <div className="table-wrap net-panel__matrix">
+            <table className="matrix">
+              <thead>
+                <tr>
+                  <th className="matrix__axis">
+                    <span>{copy.axisCols}</span>
+                    <span>{copy.axisRows}</span>
+                  </th>
+                  {names.map(name => <th key={name} scope="col"><span>{shortName(name)}</span></th>)}
+                </tr>
+              </thead>
+              <tbody onMouseOver={handleCellOver}>
+                {names.map(from => (
+                  <tr key={from}>
+                    <th scope="row">{shortName(from)}</th>
+                    {names.map(to => {
+                      const value = count(from, to)
+                      const active = from === pair.from && to === pair.to
+                      return (
+                        <td key={to} data-from={from} data-to={to} className={`heat-${from === to ? 'self' : heat(value)}${active ? ' is-active' : ''}`}>
+                          {value > 0 ? value : ''}
+                        </td>
+                      )
+                    })}
+                  </tr>
                 ))}
-              </ol>
-            </>
-          )}
+              </tbody>
+            </table>
+          </div>
+          <aside className="net-side">
+            <span className="net-side__label">{copy.passer}</span>
+            <span className="net-side__name">{shortName(pair.from)}</span>
+            <span className="net-side__label">{copy.scorer}</span>
+            <span className="net-side__name">{shortName(pair.to)}</span>
+            <b className="net-side__count">{count(pair.from, pair.to)}</b>
+            <dl className="net-side__rows">
+              <div>
+                <dt>{copy.reverse}</dt>
+                <dd>{count(pair.to, pair.from)}</dd>
+              </div>
+              <div>
+                <dt>{copy.duo}</dt>
+                <dd>{count(pair.from, pair.to) + count(pair.to, pair.from)}</dd>
+              </div>
+            </dl>
+            <div className="heat-legend" aria-hidden="true">
+              {HEAT_LABELS.map((label, index) => (
+                <span key={label}>
+                  <i className={`heat-${index}`} />
+                  {label}
+                </span>
+              ))}
+            </div>
+          </aside>
         </div>
-      </div>
+      )}
     </section>
   )
 }

@@ -1,7 +1,7 @@
 [
-  { "date": "2027-01-30", "kind": "tournament", "title": { "pl": "WLU O/W", "en": "WLU O/W" }, "desc": { "pl": "Liga zimowa · kolejka", "en": "Winter league · round" } },
+  { "date": "2027-01-30", "kind": "tournament", "title": { "pl": "WLU O/W", "en": "WLU O/W" }, "desc": { "pl": "Liga zimowa | kolejka", "en": "Winter league | round" } },
   { "date": "2027-02-13", "kind": "tournament", "title": { "pl": "Pomeranian Power", "en": "Pomeranian Power" }, "desc": { "pl": "Turniej halowy", "en": "Indoor tournament" } },
-  { "date": "2027-02-20", "kind": "tournament", "title": { "pl": "WLU O/W", "en": "WLU O/W" }, "desc": { "pl": "Liga zimowa · kolejka", "en": "Winter league · round" } },
+  { "date": "2027-02-20", "kind": "tournament", "title": { "pl": "WLU O/W", "en": "WLU O/W" }, "desc": { "pl": "Liga zimowa | kolejka", "en": "Winter league | round" } },
   { "date": "2027-03-06", "kind": "championship", "title": { "pl": "HMP X", "en": "HMP X" }, "desc": { "pl": "Halowe Mistrzostwa Polski", "en": "Polish Indoor Championships" } },
   { "date": "2027-04-10", "kind": "tournament", "title": { "pl": "Wroc-Series", "en": "Wroc-Series" }, "desc": { "pl": "Wrocławski cykl turniejów", "en": "Wrocław tournament series" } },
   { "date": "2027-05-01", "kind": "tournament", "title": { "pl": "EUCS Tour (1)", "en": "EUCS Tour (1)" }, "desc": { "pl": "European Ultimate Championship Series", "en": "European Ultimate Championship Series" } },

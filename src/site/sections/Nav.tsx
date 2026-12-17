@@ -11,6 +11,7 @@ const NAV_TARGETS: { page: Page; hash?: string }[] = [
   { page: 'trainings' },
   { page: 'history' },
   { page: 'players' },
+  { page: 'stats' },
   { page: 'media' },
   { page: 'calendar' },
 ]

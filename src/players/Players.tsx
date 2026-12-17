@@ -1,34 +1,23 @@
-import { Fragment, useState, type MouseEvent } from 'react'
+import { useState, type MouseEvent } from 'react'
 
-import { CURRENT_YEAR, data, scopeLabel, type Scope } from '../data.js'
+import { CURRENT_YEAR, FIRST_YEAR, data, type Scope, type StatsCopy } from '../data.js'
 import { SearchBox } from '../ui/SearchBox.js'
 import { Segmented } from '../ui/Segmented.js'
-import { SortableTh } from '../ui/SortableTh.js'
-import { TableShell } from '../ui/TableShell.js'
 import { sorted, useSort } from '../ui/sort.js'
-import { NOTE, TD, TDR } from '../ui/styles.js'
 import { Leaders } from './Leaders.js'
-import { PlayerDetail } from './PlayerDetail.js'
-import { STATS, fmt, per, plural, yearSpan, type Metric, type RosterRow, type Stat } from './metrics.js'
+import { METRICS, countLabel, fmt, per, yearSpan, type Metric, type RosterRow } from './metrics.js'
 
-type SortKey = 'name' | 'seasons' | 'games' | Stat
-
-const HEAD: Record<Metric, Record<Stat, string>> = {
-  total: { assists: 'Assists', goals: 'Goals', total: 'Total' },
-  perGame: { assists: 'Ast/G', goals: 'Gl/G', total: 'Tot/G' },
-  perSeason: { assists: 'Ast/Szn', goals: 'Gl/Szn', total: 'Tot/Szn' },
-}
-
-const METRIC_OPTIONS: { value: Metric; label: string }[] = [
-  { value: 'total', label: 'Totals' },
-  { value: 'perGame', label: 'Per Game' },
-  { value: 'perSeason', label: 'Per Season' },
-]
+const SORT_KEYS = ['name', 'seasons', 'games', 'assists', 'goals', 'total'] as const
+type SortKey = (typeof SORT_KEYS)[number]
 
 // a single-season career is a one-off guest unless that season is the current one (a newcomer)
 const ROSTER = data.players.filter(player => player.stats.all !== undefined && (player.stats.all.seasons > 1 || player.stats.all.lastYear === CURRENT_YEAR))
 
-export function Players({ scope }: { scope: Scope }) {
+const YEARS = Array.from({ length: CURRENT_YEAR - FIRST_YEAR + 1 }, (_, index) => String(FIRST_YEAR + index))
+
+type Props = { copy: StatsCopy; locale: string; scope: Scope }
+
+export function Players({ copy, locale, scope }: Props) {
   const [mode, setMode] = useState<Metric>('total')
   const [query, setQuery] = useState('')
   const [sort, onSort] = useSort<SortKey>('total')
@@ -43,83 +32,106 @@ export function Players({ scope }: { scope: Scope }) {
     key === 'name' ? row.player.name : key === 'seasons' || key === 'games' ? row.bucket[key] : per(row.bucket, key, mode))
   const maxTotal = Math.max(1, ...rows.map(row => per(row.bucket, 'total', mode)))
   const podium = sort.key === 'total' && sort.dir === -1
+  const alt: Metric = mode === 'perGame' ? 'perSeason' : 'perGame'
+  const metricOptions = METRICS.map(value => ({ value, label: copy.metrics[value] }))
 
-  const handleRowClick = (event: MouseEvent<HTMLTableRowElement>) => {
+  const handleSortClick = (event: MouseEvent<HTMLButtonElement>) => {
+    const key = SORT_KEYS.find(candidate => candidate === event.currentTarget.value)
+    if (key !== undefined) onSort(key)
+  }
+  const handleRowClick = (event: MouseEvent<HTMLButtonElement>) => {
     const name = event.currentTarget.dataset.player
     if (name !== undefined) setExpanded(current => (current === name ? null : name))
   }
 
   return (
     <>
-      <Leaders rows={inScope} mode={mode} />
+      <Leaders copy={copy} locale={locale} rows={inScope} mode={mode} />
 
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <SearchBox className="flex-[1_1_200px]" value={query} onChange={setQuery} placeholder="Find a player…" />
-        <Segmented label="Metric" value={mode} onChange={setMode} options={METRIC_OPTIONS} />
-      </div>
+      <section className="section">
+        <div className="title-row">
+          <h2 className="h2">{copy.ranking}<span className="dot">.</span></h2>
+          <div className="rank-tools">
+            <Segmented label={copy.ranking} className="seg--metric" value={mode} onChange={setMode} options={metricOptions} />
+            <SearchBox value={query} onChange={setQuery} placeholder={copy.find} />
+          </div>
+        </div>
 
-      <TableShell>
-        <thead>
-          <tr>
-            <SortableTh sort={sort} onSort={onSort} left>#</SortableTh>
-            <SortableTh sortKey="name" sort={sort} onSort={onSort} left>Player</SortableTh>
-            <SortableTh sortKey="seasons" sort={sort} onSort={onSort}>Seasons</SortableTh>
-            <SortableTh sortKey="games" sort={sort} onSort={onSort}>Games</SortableTh>
-            {STATS.map(stat => (
-              <SortableTh key={stat} sortKey={stat} sort={sort} onSort={onSort}>{HEAD[mode][stat]}</SortableTh>
+        <div className="rank">
+          <div className="rank__head">
+            <span className="rank__hash">#</span>
+            {SORT_KEYS.map(key => (
+              <button key={key} type="button" value={key} aria-pressed={sort.key === key} onClick={handleSortClick} className={`sort-btn rank__sort rank__sort--${key}`}>
+                {(key === 'assists' || key === 'goals') && <i className={`swatch swatch--${key}`} />}
+                {copy.cols[key]}
+                {sort.key === key && <span aria-hidden="true">{sort.dir === 1 ? '↑' : '↓'}</span>}
+              </button>
             ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.length === 0 && (
-            <tr><td colSpan={7} className="p-8 text-center italic text-muted">No player matches “{query}” in {scopeLabel(scope)}.</td></tr>
-          )}
+          </div>
+
+          {rows.length === 0 && <p className="rank__empty">{copy.noMatch}</p>}
           {rows.map(({ player, bucket }, index) => {
             const open = player.name === expanded
-            const gold = podium && index < 3
             const total = per(bucket, 'total', mode)
+            const yearly = player.yearly[scope] ?? {}
+            const cells = [
+              { key: 'seasons', value: String(bucket.seasons), sub: undefined },
+              { key: 'games', value: String(bucket.games), sub: `${fmt(per(bucket, 'games', 'perSeason'), 'perSeason', locale)} / ${copy.per.perSeason}` },
+              { key: 'assists', value: fmt(per(bucket, 'assists', mode), mode, locale), sub: `${fmt(per(bucket, 'assists', alt), alt, locale)} / ${copy.per[alt]}` },
+              { key: 'goals', value: fmt(per(bucket, 'goals', mode), mode, locale), sub: `${fmt(per(bucket, 'goals', alt), alt, locale)} / ${copy.per[alt]}` },
+            ] as const
             return (
-              <Fragment key={player.name}>
-                <tr data-player={player.name} onClick={handleRowClick} className={`cursor-pointer ${open ? 'bg-accent-soft' : 'hover:bg-accent-soft'}`}>
-                  <td className={`${TD} w-10 font-mono text-[0.8rem] ${gold ? 'font-bold text-gold' : 'text-muted'}`}>{index + 1}</td>
-                  <td className={`${TD} font-semibold ${open ? 'text-accent' : gold ? 'text-gold' : ''}`}>
-                    <button type="button" aria-expanded={open} className="cursor-pointer text-left focus-visible:outline-2 focus-visible:outline-accent">
-                      <svg className={`mr-1.5 inline size-[13px] align-middle transition-transform ${open ? 'rotate-90 text-accent' : 'text-muted'}`} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
-                        <path d="M9 6l6 6-6 6" />
-                      </svg>
-                      {player.name}
-                      {player.jersey !== null && (
-                        <span className={`ml-2 rounded border px-[0.32rem] py-px align-middle font-mono text-[0.7rem] font-semibold ${open ? 'border-accent text-accent' : 'border-line text-muted'}`}>
-                          #{player.jersey}
-                        </span>
-                      )}
-                    </button>
-                    <span className="mt-0.5 block text-[0.76rem] font-medium text-muted">{yearSpan(bucket)} · {plural(bucket.seasons, 'season')}</span>
-                  </td>
-                  <td className={TDR}>{bucket.seasons}</td>
-                  <td className={TDR}>{bucket.games}</td>
-                  <td className={TDR}>{fmt(per(bucket, 'assists', mode), mode)}</td>
-                  <td className={TDR}>{fmt(per(bucket, 'goals', mode), mode)}</td>
-                  <td className={`${TDR} relative font-display text-[0.98rem] font-extrabold text-accent`}>
-                    {fmt(total, mode)}
-                    <span className="absolute inset-x-3.5 bottom-1.5 h-[3px] overflow-hidden rounded-sm bg-line">
-                      <span className="block h-full rounded-sm bg-accent" style={{ width: `${Math.max(4, Math.round((total / maxTotal) * 100))}%` }} />
-                    </span>
-                  </td>
-                </tr>
+              <div key={player.name} className={`rank__row${open ? ' is-open' : ''}`}>
+                <span className={`rank__no${podium && index < 3 ? ` rank__no--${index + 1}` : ''}`}>{index + 1}</span>
+                <button type="button" data-player={player.name} aria-expanded={open} onClick={handleRowClick} className="rank__player">
+                  <svg className="rank__chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} aria-hidden="true">
+                    <path d="M9 6l6 6-6 6" />
+                  </svg>
+                  <span className="rank__name">{player.name}</span>
+                  {player.jersey !== null && <span className="rank__tag">#{player.jersey}</span>}
+                  <span className="rank__years">
+                    {yearSpan(bucket)}
+                    <span className="rank__seasons"> | {countLabel(bucket.seasons, copy.seasonForms, locale)}</span>
+                  </span>
+                </button>
+                <div className="rank__nums">
+                  {cells.map(cell => (
+                    <div key={cell.key} className="rank__cell">
+                      <span className="rank__label">{copy.cols[cell.key]}</span>
+                      <b>{cell.value}</b>
+                      {open && cell.sub !== undefined && <small className="rank__sub">{cell.sub}</small>}
+                    </div>
+                  ))}
+                </div>
+                <div className="rank__total">
+                  <b>{fmt(total, mode, locale)}</b>
+                  {open && <small className="rank__sub">{fmt(per(bucket, 'total', alt), alt, locale)} / {copy.per[alt]}</small>}
+                </div>
+                <span className="rank__bar" aria-hidden="true" style={{ width: `${Math.max(4, Math.round((total / maxTotal) * 100))}%` }}>
+                  <i className="rank__bar-a" style={{ flexGrow: bucket.assists }} />
+                  <i className="rank__bar-g" style={{ flexGrow: bucket.goals }} />
+                </span>
                 {open && (
-                  <tr>
-                    <td colSpan={7} className="border-b border-line bg-surface-2 px-3.5 pt-2 pb-2.5">
-                      <PlayerDetail player={player} scope={scope} />
-                    </td>
-                  </tr>
+                  <div className="strip">
+                    <div className="strip__cells">
+                      {YEARS.map(year => <i key={year} title={`${year}: ${yearly[year] ?? 0}`} className={yearly[year] === undefined ? undefined : 'is-on'} />)}
+                    </div>
+                    <div className="strip__years">
+                      <span>{FIRST_YEAR}</span>
+                      <span>{CURRENT_YEAR}</span>
+                    </div>
+                  </div>
                 )}
-              </Fragment>
+              </div>
             )
           })}
-        </tbody>
-      </TableShell>
-      <p className={`mt-2.5 ${NOTE}`}>{rows.length} of {ROSTER.length} players shown</p>
+        </div>
+
+        <div className="rank__legend">
+          <span><i className="swatch swatch--assists" />{copy.cols.assists}</span>
+          <span><i className="swatch swatch--goals" />{copy.cols.goals}</span>
+        </div>
+      </section>
     </>
   )
 }

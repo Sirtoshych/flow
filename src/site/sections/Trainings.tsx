@@ -14,7 +14,7 @@ export function Trainings({ copy }: { copy: Copy }) {
         </div>
         <div>
           <span className="info__label">{copy.when}</span>
-          <span className="info__when">{copy.mon} · 20:00<br />{copy.wed} · 20:00</span>
+          <span className="info__when">{copy.mon} | 20:00<br />{copy.wed} | 20:00</span>
         </div>
         <div>
           <span className="info__label">{copy.where}</span>

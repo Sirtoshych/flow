@@ -50,7 +50,7 @@ export function Hero({ copy, lang, now, next }: Props) {
         <div className="glass glass--training">
           <div className="glass__info glass__info--white">
             <span className="glass__eyebrow">{copy.nextP}</span>
-            <span className="glass__title">{training} · 20:00</span>
+            <span className="glass__title">{training} | 20:00</span>
             <span className="glass__meta">{copy.prSched}</span>
           </div>
           <div className="glass__action">
@@ -62,7 +62,7 @@ export function Hero({ copy, lang, now, next }: Props) {
             <div className="glass__info glass__info--blue">
               <span className="glass__eyebrow">{copy.nextT}</span>
               <span className="glass__title">{next.title}</span>
-              <span className="glass__meta">{next.date.toLocaleString(locale, { month: 'short', day: 'numeric' })} · {next.desc}</span>
+              <span className="glass__meta">{next.date.toLocaleString(locale, { month: 'short', day: 'numeric' })} | {next.desc}</span>
             </div>
             <div className="countdown">
               {countdown(next.date.getTime(), now).map((value, index) => (
